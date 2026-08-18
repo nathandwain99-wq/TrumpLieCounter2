@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Trump False Claim Counter</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+
+            display: flex;
+            justify-content: center;
+            align-items: center;
+
+            background: #080808;
+            color: white;
+
+            font-family: Arial, sans-serif;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 900px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 42px;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #999;
+            font-size: 20px;
+            margin-bottom: 35px;
+        }
+
+        #counter {
+            font-size: 130px;
+            font-weight: bold;
+            letter-spacing: 5px;
+        }
+
+        .live {
+            margin-top: 10px;
+            color: #777;
+        }
+
+        .latest {
+            margin-top: 50px;
+            padding: 25px;
+
+            background: #151515;
+            border-radius: 12px;
+        }
+
+        .latest h2 {
+            margin-top: 0;
+        }
+
+        #articleTitle {
+            font-size: 20px;
+            margin: 15px 0;
+        }
+
+        #source {
+            color: #999;
+        }
+
+        #articleLink {
+            display: inline-block;
+            margin-top: 15px;
+
+            color: #4da6ff;
+            text-decoration: none;
+        }
+
+        #articleLink:hover {
+            text-decoration: underline;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>TRUMP FALSE CLAIM COUNTER</h1>
+
+    <div class="subtitle">
+        Documented fact-checked claims
+    </div>
+
+    <div id="counter">
+        0
+    </div>
+
+    <div class="live">
+        ● LIVE
+    </div>
+
+    <div class="latest">
+
+        <h2>Latest documented claim</h2>
+
+        <div id="articleTitle">
+            Waiting for data...
+        </div>
+
+        <div id="source"></div>
+
+        <a id="articleLink"
+           href="#"
+           target="_blank">
+        </a>
+
+    </div>
+
+</div>
+
+
+<script>
+
+async function updateCounter() {
+
+    try {
+
+        const response =
+            await fetch("/count");
+
+        const data =
+            await response.json();
+
+        document.getElementById("counter")
+            .textContent =
+            data.total.toLocaleString();
+
+
+        if (data.latest) {
+
+            document.getElementById("articleTitle")
+                .textContent =
+                data.latest.title;
+
+            document.getElementById("source")
+                .textContent =
+                "Source: " + data.latest.source;
+
+            const link =
+                document.getElementById("articleLink");
+
+            link.href =
+                data.latest.url;
+
+            link.textContent =
+                "Read the full fact-check →";
+        }
+
+    }
+
+    catch (error) {
+
+        console.error(
+            "Counter connection error:",
+            error
+        );
+
+    }
+
+}
+
+
+updateCounter();
+
+
+// Check every 10 seconds.
+
+setInterval(
+    updateCounter,
+    10000
+);
+
+</script>
+
+</body>
+
+</html>
