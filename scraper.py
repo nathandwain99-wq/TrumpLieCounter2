@@ -1,7 +1,16 @@
+import os
 import sqlite3
 import requests
 from bs4 import BeautifulSoup
 
+from database import (
+    initialize_database,
+    get_total,
+    get_connection
+)
+
+
+DATABASE_URL = os.getenv("DATABASE_URL")
 
 DATABASE = "trump_counter.db"
 
@@ -51,12 +60,16 @@ def get_articles():
         if "factcheck.org/2026/" not in href:
             continue
 
-        # Only keep articles that are actually about Trump.
-        if "trump" not in title.lower() and "trump" not in href.lower():
+        if (
+            "trump" not in title.lower()
+            and "trump" not in href.lower()
+        ):
             continue
 
-        # Prevent duplicate URLs during this scrape.
-        if any(article["url"] == href for article in articles):
+        if any(
+            article["url"] == href
+            for article in articles
+        ):
             continue
 
         articles.append({
@@ -67,83 +80,28 @@ def get_articles():
     return articles
 
 
-def initialize_database():
-
-    connection = sqlite3.connect(DATABASE)
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS articles (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            title TEXT NOT NULL,
-            url TEXT UNIQUE NOT NULL
-        )
-    """)
-
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS counter (
-            id INTEGER PRIMARY KEY,
-            total INTEGER NOT NULL
-        )
-    """)
-
-    cursor.execute("""
-        INSERT OR IGNORE INTO counter
-        (id, total)
-        VALUES (1, 748)
-    """)
-
-    connection.commit()
-    connection.close()
-
-
-def get_total():
-
-    connection = sqlite3.connect(DATABASE)
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        SELECT total
-        FROM counter
-        WHERE id = 1
-    """)
-
-    row = cursor.fetchone()
-
-    connection.close()
-
-    if row:
-        return row[0]
-
-    return 748
-
-
 def claim_already_exists(url):
 
-    connection = sqlite3.connect(DATABASE)
+    connection = get_connection()
     cursor = connection.cursor()
 
-    # Check the claims table.
-    cursor.execute("""
-        SELECT id
-        FROM claims
-        WHERE url = ?
-        LIMIT 1
-    """, (url,))
+    if DATABASE_URL:
 
-    result = cursor.fetchone()
+        cursor.execute("""
+            SELECT id
+            FROM claims
+            WHERE url = %s
+            LIMIT 1
+        """, (url,))
 
-    if result:
-        connection.close()
-        return True
+    else:
 
-    # Also check the articles table.
-    cursor.execute("""
-        SELECT id
-        FROM articles
-        WHERE url = ?
-        LIMIT 1
-    """, (url,))
+        cursor.execute("""
+            SELECT id
+            FROM claims
+            WHERE url = ?
+            LIMIT 1
+        """, (url,))
 
     result = cursor.fetchone()
 
@@ -151,17 +109,42 @@ def claim_already_exists(url):
 
     return result is not None
 
+
 def save_article(title, url):
 
-    connection = sqlite3.connect(DATABASE)
+    connection = get_connection()
     cursor = connection.cursor()
 
-    # Store the URL in the articles table too.
-    cursor.execute("""
-        INSERT OR IGNORE INTO articles
-        (title, url)
-        VALUES (?, ?)
-    """, (title, url))
+    if DATABASE_URL:
+
+        cursor.execute("""
+            INSERT INTO claims
+            (source_id, date, quote, source, url, verdict)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            ON CONFLICT (source_id) DO NOTHING
+        """, (
+            url,
+            None,
+            title,
+            "FactCheck.org",
+            url,
+            "Qualifying"
+        ))
+
+    else:
+
+        cursor.execute("""
+            INSERT OR IGNORE INTO claims
+            (source_id, date, quote, source, url, verdict)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (
+            url,
+            None,
+            title,
+            "FactCheck.org",
+            url,
+            "Qualifying"
+        ))
 
     connection.commit()
     connection.close()
@@ -169,14 +152,24 @@ def save_article(title, url):
 
 def increase_counter(amount):
 
-    connection = sqlite3.connect(DATABASE)
+    connection = get_connection()
     cursor = connection.cursor()
 
-    cursor.execute("""
-        UPDATE counter
-        SET total = total + ?
-        WHERE id = 1
-    """, (amount,))
+    if DATABASE_URL:
+
+        cursor.execute("""
+            UPDATE counter
+            SET total = total + %s
+            WHERE id = 1
+        """, (amount,))
+
+    else:
+
+        cursor.execute("""
+            UPDATE counter
+            SET total = total + ?
+            WHERE id = 1
+        """, (amount,))
 
     connection.commit()
 
@@ -186,11 +179,14 @@ def increase_counter(amount):
         WHERE id = 1
     """)
 
-    total = cursor.fetchone()[0]
+    result = cursor.fetchone()
 
     connection.close()
 
-    return total
+    if result:
+        return result[0]
+
+    return 0
 
 
 def update_counter():
@@ -210,12 +206,9 @@ def update_counter():
 
     for article in articles:
 
-        # THIS is the important fix.
-        #
-        # The claims table already contains historical
-        # fact-checks, so don't count them again.
-
-        if claim_already_exists(article["url"]):
+        if claim_already_exists(
+            article["url"]
+        ):
             continue
 
         new_articles.append(article)
@@ -223,6 +216,7 @@ def update_counter():
     if new_articles:
 
         for article in new_articles:
+
             save_article(
                 article["title"],
                 article["url"]
@@ -255,7 +249,11 @@ def update_counter():
         print(article["title"])
         print(article["url"])
 
-    return old_total, new_total, new_articles
+    return (
+        old_total,
+        new_total,
+        new_articles
+    )
 
 
 if __name__ == "__main__":
