@@ -1,4 +1,3 @@
-import time
 import requests
 
 from scraper import update_counter
@@ -6,7 +5,6 @@ from database import get_total
 
 
 TOPIC = "trump-counter-nathan-847291"
-CHECK_INTERVAL = 10 * 60
 
 
 def send_notification(old_total, new_total, new_articles):
@@ -27,7 +25,8 @@ def send_notification(old_total, new_total, new_articles):
         )
 
         message = (
-            f"Trump Counter: {old_total:,} -> {new_total:,}\n\n"
+            f"Trump Counter: "
+            f"{old_total:,} -> {new_total:,}\n\n"
             f"{title}\n\n"
             f"FactCheck.org:\n"
             f"{article_url}"
@@ -50,56 +49,57 @@ def send_notification(old_total, new_total, new_articles):
         print("Article:", title)
 
 
-print("Trump Counter monitor started.")
-print("Checking every 10 minutes.")
-print()
+def main():
 
-last_total = get_total()
-
-print(
-    f"Starting counter: {last_total}"
-)
-
-while True:
+    print("Trump Counter cron check started.")
 
     try:
+
+        old_total = get_total()
+
+        print(
+            f"Starting counter: {old_total}"
+        )
 
         print()
         print("Checking for new fact-checks...")
 
         old_total, new_total, new_articles = update_counter()
 
-        if new_total > old_total:
+        current_total = get_total()
+
+        if current_total > old_total:
 
             print(
                 f"COUNTER INCREASED: "
-                f"{old_total} -> {new_total}"
+                f"{old_total} -> {current_total}"
             )
 
             send_notification(
                 old_total,
-                new_total,
+                current_total,
                 new_articles
             )
-
-            last_total = new_total
 
         else:
 
             print(
                 f"No increase. "
-                f"Current total: {new_total}"
+                f"Current total: {current_total}"
             )
 
-            last_total = new_total
+        print()
+        print("Cron check complete.")
 
     except Exception as error:
 
-        print("ERROR:", error)
+        print(
+            "ERROR:",
+            error
+        )
 
-    print()
-    print(
-        "Next check in 10 minutes..."
-    )
+        raise
 
-    time.sleep(CHECK_INTERVAL)
+
+if __name__ == "__main__":
+    main()
