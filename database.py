@@ -159,3 +159,20 @@ def add_claim(source_id, date, quote, source, url, verdict):
 
     connection.commit()
     connection.close()
+
+def get_latest_claim():
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        SELECT quote, source, url
+        FROM claims
+        ORDER BY id DESC
+        LIMIT 1
+    """)
+
+    result = cursor.fetchone()
+
+    connection.close()
+
+    return result

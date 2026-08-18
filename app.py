@@ -1,14 +1,15 @@
 from fastapi import FastAPI  # type: ignore
 from starlette.responses import FileResponse  # type: ignore
-import sqlite3
 
-from database import initialize_database, get_total
+from database import (
+    initialize_database,
+    get_total,
+    get_latest_claim
+)
 
 app = FastAPI(title="Trump False Claim Counter")
 
 initialize_database()
-
-DATABASE = "trump_counter.db"
 
 
 @app.get("/")
@@ -18,19 +19,8 @@ def home():
 
 @app.get("/count")
 def count():
-    connection = sqlite3.connect(DATABASE)
-    cursor = connection.cursor()
 
-    cursor.execute("""
-        SELECT quote, source, url
-        FROM claims
-        ORDER BY id DESC
-        LIMIT 1
-    """)
-
-    latest = cursor.fetchone()
-
-    connection.close()
+    latest = get_latest_claim()
 
     result = {
         "total": get_total(),
